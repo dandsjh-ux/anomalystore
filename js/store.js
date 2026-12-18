@@ -1,4 +1,4 @@
-// The shop: bright supermarket aisles, the counter, a ceiling CCTV monitor with a live grainy feed,
+// The shop: bright supermarket aisles, the counter, a CCTV monitor (off to the left) with a live grainy feed,
 // alarm button, decorations, blackout lighting and the eyes that creep up the aisle in the dark.
 import * as THREE from 'three';
 
@@ -203,12 +203,14 @@ export function buildStore(scene) {
   S.alarmDome = dome;
   S.clickables.push({ obj: alarm, id: 'alarm' });
 
-  // ---------- CCTV monitor hanging from the ceiling (top left) ----------
+  // ---------- CCTV monitor hanging from the ceiling, off to the left of the till ----------
+  // It sits outside the forward view (about 75 degrees left), so the player has to turn to it with the TV button.
+  const MON = new THREE.Vector3(-1.75, 1.62, 1.85);
   const mon = new THREE.Group();
-  mon.position.set(-0.86, 1.66, 0.98);
+  mon.position.copy(MON);
   mon.lookAt(0.0, 1.5, 2.3);
   scene.add(mon);
-  const pole = new THREE.Mesh(box, lam('#3a3f45')); pole.scale.set(0.05, 3.4 - 1.66 - 0.2, 0.05); pole.position.set(-0.86, (3.4 + 1.66 + 0.2) / 2, 0.98); scene.add(pole);
+  const pole = new THREE.Mesh(box, lam('#3a3f45')); pole.scale.set(0.05, 3.4 - MON.y - 0.2, 0.05); pole.position.set(MON.x, (3.4 + MON.y + 0.2) / 2, MON.z); scene.add(pole);
   const crt = new THREE.Mesh(box, lam('#2b2f34')); crt.scale.set(0.56, 0.44, 0.42); crt.position.z = -0.2; mon.add(crt);
   const bezel = new THREE.Mesh(box, lam('#17191c')); bezel.scale.set(0.52, 0.4, 0.02); bezel.position.z = 0.012; mon.add(bezel);
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#33ff66' }));

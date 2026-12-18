@@ -117,6 +117,7 @@ export class Game {
     on('btnCam', () => this.toggleCam());
     on('btnAlarm', () => this.alarm());
     on('btnSwitch', () => this.flipSwitch());
+    on('btnGive', () => this.giveSelected());
     on('btnHome', () => this.pause(true));
     on('pauseGo', () => this.pause(false));
     on('pauseHome', () => { this.pause(false); this.title(); });
@@ -170,10 +171,10 @@ export class Game {
   spawnDemo() {
     if (this.demo) return;
     const def = pick(CHARACTERS);
-    const c = new Customer(this.w, def, { anomaly: true, word: pick(WORDS.filter(w => w.tier === 1)) });
+    const c = new Customer(this.w, def, { anomaly: false, word: pick(WORDS.filter(w => w.tier === 1)) });
     c.group.position.copy(SPOT); c.path = []; c.state = 'idle'; c.setView('front');
     c.noteGroup.visible = true;
-    this.demo = { c, tellT: 3 };
+    this.demo = { c };
   }
   async firstPlay() {
     this.screen(null);
@@ -314,7 +315,7 @@ export class Game {
       .forEach(i => this.darkAt.set(i, (n >= 4 && Math.random() < 0.6) ? 'during' : 'before'));
     this.scareAt = new Map();
     shuffle(range(1, this.cfg.customers)).filter(i => this.darkAt.get(i) !== 'before').slice(0, this.cfg.scares)
-      .forEach(i => this.scareAt.set(i, pick(['shadow', 'flicker', 'knock', 'face'])));
+      .forEach(i => this.scareAt.set(i, pick(['shadow', 'flicker', 'knock'])));
     this.tutorial = n === 1 && !this.save.tut.n1;
     this.renderHearts();
     $('coins').textContent = this.save.coins;
@@ -405,7 +406,7 @@ export class Game {
     const { c, e } = cur;
     this.state = 'arrive';
     c.noteGroup.visible = true; c.noteLift = 0;
-    if (e.anomaly && this.cfg.tell && this.n <= 2) this.A.creepyBabble(c.def.voice); else this.A.babble(c.def.voice);
+    this.A.babble(c.def.voice);
     // the camera sometimes loses its signal on harder nights
     if (this.n >= 4 && Math.random() < 0.22) cur.nosignal = true;
     await this.wait(0.55);
@@ -422,22 +423,25 @@ export class Game {
   async tutorialStep(tok) {
     const ok = () => tok === this.flow;
     const i = this.idx;
-    const tray = $('tray');
     if (i === 0) {
-      tray.classList.add('locked');
       this.pointAt($('letters').firstElementChild, 0, 0.6);
       await this.say('t_note'); if (!ok()) return;
       if (!this.cur.tappedLetter) await this.until('letter', 7); if (!ok()) return;
       await this.wait(0.6); if (!ok()) return;
       this.pointAt($('btnSound'), 0.1, 0.55);
       if (!this.cur.sounded) { await this.say('t_blend'); if (!ok()) return; await this.until('sounded', 20); if (!ok()) return; }
-      tray.classList.remove('locked');
-      this.pointAt(tray, 0, 0.3);
-      await this.say('t_find'); if (!ok()) return;
-      await this.until('picked', 12); if (!ok()) return;
-      this.pointAt(null);
+      if (!this.cur.sel) {
+        this.pointAt($('picks'), 0, 0.3);
+        await this.say('t_find'); if (!ok()) return;
+        await this.until('picked', 12); if (!ok()) return;
+      }
+      if (this.cur.sel) {
+        this.pointAt($('btnGive'), 0.3, 0.45);
+        await this.wait(0.9); if (!ok()) return;
+        await this.say('t_give');
+      }
     } else if (i === 1 || i === 2) {
-      tray.classList.add('locked');
+      this.cur.needCam = true;   // Give asks them to check the camera first
       this.pointAt($('btnCam'), 0.1, 0.5);
       await this.say('t_cam'); if (!ok()) return;
       if (!this.cur.checked) await this.until('cam'); if (!ok()) return;
@@ -445,12 +449,10 @@ export class Game {
       await this.wait(1.0); if (!ok()) return;
       if (i === 1) {
         await this.say('t_cam_ok'); if (!ok()) return;
-        tray.classList.remove('locked');
         if (this.view === 'cctv') { this.pointAt($('btnCam'), 0.1, 0.5); await this.until('front', 10); if (!ok()) return; }
         this.pointAt(null);
       } else {
         await this.say('t_monster'); if (!ok()) return;
-        tray.classList.remove('locked');
         this.pointAt($('btnAlarm'), -0.2, 0.5);
         await this.say('t_alarm');
       }
@@ -522,34 +524,60 @@ export class Game {
 
   // ---------- picture tray ----------
   buildTray() {
-    const cur = this.cur, T = $('tray');
-    T.innerHTML = ''; T.classList.remove('locked');
-    cur.sel = null;
+    const cur = this.cur, P = $('picks');
+    P.innerHTML = '';
+    cur.sel = null; cur.selEl = null;
     for (const w of cur.choices) {
       const b = document.createElement('button');
       b.className = 'pic'; b.dataset.w = w.w;
+      b.setAttribute('aria-label', w.w);
       b.innerHTML = `<img src="${icon(w.icon)}" alt="">`;
       b.addEventListener('click', () => { this.A.init(); this.selectPic(w, b); });
-      T.appendChild(b);
+      P.appendChild(b);
     }
+    this.setGive(null);
+  }
+  // the Give button shows the chosen picture on an open hand
+  setGive(w) {
+    const b = $('btnGive');
+    b.classList.toggle('off', !w);
+    b.classList.toggle('pulse', !!w);
+    if (w) $('giveItem').src = icon(w.icon);
   }
   selectPic(w, el) {
     const cur = this.cur;
     if (!cur || this.state !== 'counter' || this.dark) return;
-    cur.sel = w;
+    cur.sel = w; cur.selEl = el;
     this.A.pop();
-    [...$('tray').children].forEach(b => { b.classList.toggle('sel', b === el); b.querySelector('.give')?.remove(); });
-    const g = document.createElement('button');
-    g.className = 'round green give pulse'; g.innerHTML = `<img class="ico" src="${icon('2714')}" alt="">`;
-    g.addEventListener('click', (ev) => { ev.stopPropagation(); this.give(w, el); });
-    el.appendChild(g);
+    [...$('picks').children].forEach(b => b.classList.toggle('sel', b === el));
+    this.setGive(w);
     this.A.say('w_' + w.w);
-    if (this.tutorial && this.idx === 0) this.pointAt(g, 0, 0.5);
+    if (this.n <= 2) this.pointAt($('btnGive'), 0.3, 0.45);
+    else if (this.handEl && (this.handEl === $('picks') || this.handEl.classList.contains('pic'))) this.pointAt(null);
     this.emit('picked');
+  }
+  giveSelected() {
+    const cur = this.cur;
+    if (!cur || this.state !== 'counter' || this.dark) return;
+    if (!cur.sel) {
+      // nothing chosen yet: nudge them towards the pictures
+      this.A.pop();
+      const P = $('picks'); P.classList.remove('wiggle'); void P.offsetWidth; P.classList.add('wiggle');
+      this.pointAt(P, 0, 0.3);
+      return;
+    }
+    this.give(cur.sel, cur.selEl);
   }
   give(w, el) {
     const cur = this.cur;
     if (!cur || this.state !== 'counter' || this.dark) return;
+    if (cur.needCam && !cur.checked) {
+      // tutorial: look at the camera before serving
+      this.A.hmm(1);
+      this.pointAt($('btnCam'), 0.1, 0.5);
+      this.say('t_cam');
+      return;
+    }
     this.A.stopVoice();
     this.pointAt(null);
     this.A.beep();
@@ -599,7 +627,8 @@ export class Game {
     const tok = this.flow;
     const cur = this.cur, c = cur.c;
     cur.wrongs++;
-    el.classList.remove('sel'); el.querySelector('.give')?.remove(); el.classList.add('no');
+    el.classList.remove('sel'); el.classList.add('no');
+    cur.sel = null; cur.selEl = null; this.setGive(null);
     c.shake = 0.5; this.A.hmm(c.def.voice);
     await this.wait(0.4); if (tok !== this.flow) return;
     await this.say(cur.wrongs === 1 ? 'wrong_1' : 'wrong_2'); if (tok !== this.flow) return;
@@ -607,7 +636,7 @@ export class Game {
       await this.say('listen'); if (tok !== this.flow) return;
       await this.soundOut(true); if (tok !== this.flow) return;
       if (cur.wrongs >= 2) {
-        const right = [...$('tray').children].find(b => b.dataset.w === cur.e.word.w);
+        const right = [...$('picks').children].find(b => b.dataset.w === cur.e.word.w);
         if (right) this.pointAt(right, 0.1, 0.5);
       }
     }
@@ -836,7 +865,6 @@ export class Game {
     const tok = this.flow;
     if (kind === 'flicker') { this.A.flickerBuzz(1.1); this.flickerT = 1.1; await this.wait(1.4); return; }
     if (kind === 'knock') { this.A.knock(); await this.wait(1.4); return; }
-    if (kind === 'face') { this.cctvFace = 0.5; this.A.staticBurst(0.5, 0.2); await this.wait(1.0); return; }
     // shadow: a monster runs across the back of the shop
     const def = pick(CHARACTERS);
     const c = new Customer(this.w, def, { anomaly: true, word: WORDS[0] });
@@ -922,11 +950,10 @@ export class Game {
     if (this.view === 'cctv') noise *= 0.85;
     S.cctvU.noise.value = noise;
     S.cctvU.nosignal.value = cur && cur.nosignal && this.state === 'counter' ? 1 : 0;
-    if (this.cctvFace > 0) { this.cctvFace -= dt; S.cctvU.glitch.value = 1; } else S.cctvU.glitch.value = this.dark ? 0.3 : 0;
+    if (this.camGlitch > 0) { this.camGlitch -= dt; S.cctvU.glitch.value = 1; } else S.cctvU.glitch.value = this.dark ? 0.3 : 0;
     // demo customer on the title screen
     if (this.demo) {
       const d = this.demo; d.c.update(dt, t, this.w.camera, S.cctvCam);
-      d.tellT -= dt; if (d.tellT <= 0) { d.tellT = 2.5 + Math.random() * 3; d.c.tell(0.12); }
     }
     if (this.shadow) this.shadow.update(dt, t, this.w.camera, S.cctvCam);
     if (cur) {
@@ -935,10 +962,14 @@ export class Game {
       c.tint = this.dark ? (this.w.torchOn(c) ? 0.6 : 0.012) : S.power < 0.5 ? 0.05 : 1;
       c.update(dt, t, this.w.camera, S.cctvCam);
       if (this.state === 'counter' && !this.dark) {
-        // in-person glitch tell (easy nights)
+        // easy nights: the CCTV picture glitches while a monster is at the counter (never the monster itself)
         if (cur.e.anomaly && this.cfg.tell) {
           cur.tellT -= dt;
-          if (cur.tellT <= 0) { cur.tellT = this.cfg.tell * (0.7 + Math.random() * 0.6); c.tell(0.13); this.A.staticBurst(0.15, 0.05); }
+          if (cur.tellT <= 0) {
+            cur.tellT = this.cfg.tell * (0.7 + Math.random() * 0.6);
+            this.camGlitch = 0.35;
+            if (this.view === 'cctv') this.A.staticBurst(0.15, 0.05);
+          }
         }
         // hard nights: the disguise sometimes fools the camera too
         if (cur.e.anomaly && this.cfg.noise >= 0.45) {

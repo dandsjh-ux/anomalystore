@@ -2,10 +2,11 @@
 
 A spooky-but-friendly phonics game for Year 1 children who are just starting to read.
 You run a shop at night. Each customer holds up a note with a word on it. Tap the letters to hear
-their sounds, blend them, and give the customer the matching picture.
+their sounds, blend them, tap the matching picture and then tap **Give**.
 
-But some customers are **anomalies**: monsters in disguise. Check the **CCTV monitor** to see their
-true form, and press the **alarm** instead of serving them. If you serve a monster, it eats you!
+But some customers are **anomalies**: monsters in disguise who look exactly like normal customers.
+Tap the TV button to turn to the **CCTV monitor** (off to your left) and see their true form, then press
+the **alarm** instead of serving them. If you serve a monster, it eats you!
 
 Play: https://dandsjh-ux.github.io/anomalystore/
 
@@ -13,7 +14,8 @@ Play: https://dandsjh-ux.github.io/anomalystore/
 
 - **Sound buttons:** dots under single-letter sounds and dashes under digraphs (`sh`, `ch`, `oa`, `igh` …), as in UK phonics teaching.
   Tap one letter to hear it, or the green speaker to hear the whole word sounded out and blended.
-- **Picture choices:** no reading is needed to answer. The child matches the blended word to a picture.
+- **Picture choices:** no reading is needed to answer. The child matches the blended word to a picture
+  (tapping a picture says its name), then confirms with the big Give button.
 - **Monster words:** from Night 3, some monsters hold up nonsense words (`zof`, `chom`, `blom` …), like the alien words in the
   Year 1 Phonics Screening Check. A word with no matching picture means "monster": press the alarm.
 - **Getting harder:** Nights 1–3 use simple CVC words and say the word aloud after blending. From Night 4 the child blends

@@ -75,15 +75,27 @@ img.ico { width: 1em; height: 1em; vertical-align: -0.12em; pointer-events: none
 #patience div { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5a4d, #ffcc33 40%, #42d36f); border-radius: 9px; transform-origin: left; }
 
 /* ---------- picture tray ---------- */
-#tray { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: clamp(8px, 1.6vmin, 16px); z-index: 6;
-  background: rgba(20,24,29,.55); padding: 10px 14px; border-radius: 26px; backdrop-filter: blur(4px); }
-.pic { width: clamp(78px, 14vmin, 132px); height: clamp(78px, 14vmin, 132px); border-radius: 20px; background: #fff; display: grid; place-items: center; position: relative;
+#tray { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; align-items: center; gap: clamp(10px, 2vmin, 20px); z-index: 6;
+  background: rgba(20,24,29,.55); padding: 10px 14px; border-radius: 26px; backdrop-filter: blur(4px);
+  --side: clamp(84px, 15vmin, 128px); --giveW: clamp(118px, 19vmin, 168px);
+  /* pictures shrink so six of them plus the Give button fit between the camera and alarm buttons */
+  --pic: clamp(56px, min(14vmin, calc((100vw - 2 * var(--side) - var(--giveW) - 120px) / 6.6)), 132px); }
+#picks { display: flex; gap: clamp(6px, 1.4vmin, 14px); }
+#picks.wiggle { animation: wiggle .45s; }
+.pic { width: var(--pic); height: var(--pic); border-radius: 20px; background: #fff; display: grid; place-items: center; position: relative;
   box-shadow: 0 6px 0 #c9ced4, 0 8px 18px rgba(0,0,0,.25); transition: transform .12s, opacity .2s; }
 .pic img { width: 74%; height: 74%; pointer-events: none; }
 .pic.sel { transform: translateY(-10px) scale(1.06); box-shadow: 0 6px 0 #f2b705, 0 0 0 5px #ffcc33, 0 12px 26px rgba(0,0,0,.3); }
 .pic.no { opacity: .3; filter: grayscale(1); pointer-events: none; }
-.pic .give { position: absolute; right: -14px; top: -16px; --s: clamp(52px, 8vmin, 70px); }
-#tray.locked .pic { opacity: .45; pointer-events: none; }
+#btnGive { width: var(--giveW); height: max(64px, calc(var(--pic) * 1.02)); border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  background: linear-gradient(#4fd37a, var(--green)); box-shadow: 0 6px 0 var(--green-d), 0 10px 24px rgba(0,0,0,.25);
+  color: #fff; font: 700 clamp(20px, 3.4vmin, 30px)/1 Fredoka, sans-serif; text-shadow: 0 2px 0 rgba(0,0,0,.3); transition: filter .2s, opacity .2s; }
+#btnGive:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--green-d); }
+#btnGive .offer { position: relative; height: 56%; aspect-ratio: 1.25; }
+#btnGive .handIco { position: absolute; left: 0; bottom: 0; width: 78%; }
+#btnGive #giveItem { position: absolute; right: 0; top: 0; width: 58%; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+#btnGive.off { filter: grayscale(.9) brightness(.8); opacity: .55; }
+#btnGive.off #giveItem { visibility: hidden; }
 
 /* ---------- action buttons ---------- */
 #btnCam { position: fixed; left: calc(14px); bottom: calc(14px + var(--sb)); --s: clamp(84px, 15vmin, 128px); z-index: 7; }
@@ -188,6 +200,10 @@ body.dark #vignette { background: radial-gradient(circle at var(--tx, 50%) var(-
   .moonGrid { grid-template-columns: repeat(3, auto); }
   .shopGrid { grid-template-columns: repeat(3, auto); }
   #card { top: calc(60px + var(--st)); }
+  /* portrait: the Give button sits above the pictures */
+  #tray { flex-direction: column-reverse; --giveW: clamp(200px, 46vw, 300px); --pic: clamp(56px, min(14vmin, calc((100vw - 2 * var(--side) - 90px) / 6.6)), 132px); }
+  #btnGive { flex-direction: row; gap: 10px; height: clamp(56px, 8vh, 76px); }
+  #btnGive .offer { height: 80%; }
 }
 </style>
 </head>
@@ -210,7 +226,10 @@ body.dark #vignette { background: radial-gradient(circle at var(--tx, 50%) var(-
   </div>
   <div id="patience" class="hidden"><div></div></div>
 </div>
-<div id="tray" class="hidden"></div>
+<div id="tray" class="hidden">
+  <div id="picks"></div>
+  <button id="btnGive" class="off" aria-label="Give"><span class="offer"><img class="handIco" src="assets/icons/1faf4.svg" alt=""><img id="giveItem" alt=""></span><span class="lbl">Give</span></button>
+</div>
 <button class="round dark hidden" id="btnCam" aria-label="Camera"><img class="ico" src="assets/icons/1f4fa.svg" alt=""></button>
 <button class="round red hidden" id="btnAlarm" aria-label="Monster alarm"><img class="ico" src="assets/icons/1f6a8.svg" alt=""></button>
 <button class="round yellow hidden" id="btnSwitch" aria-label="Light switch"><img class="ico" src="assets/icons/1f4a1.svg" alt=""><span class="taps"></span></button>
