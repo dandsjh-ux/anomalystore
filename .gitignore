@@ -1,0 +1,5 @@
+*.pcm
+__pycache__/
+# reference images not used by the game
+art/source/sheet*.webp
+art/source/store-reference.png

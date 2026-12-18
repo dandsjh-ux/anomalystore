@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<meta name="description" content="Anomaly Store: a spooky shop game that teaches early phonics. Read the customer's note, check the camera, and never serve a monster!">
+<title>Anomaly Store</title>
+<link rel="icon" href="assets/icons/1f6d2.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Creepster&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
+</script>
+<style>
+:root {
+  --ink: #1d232b; --paper: #fffdf6; --teal: #17a395; --teal-d: #0e7c71; --red: #e3362b; --red-d: #a91e16;
+  --yellow: #ffcc33; --green: #2fb65a; --green-d: #1d8a40; --blue: #2f7de8;
+  --ui: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif; --read: 'Andika', 'Comic Sans MS', sans-serif;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; overscroll-behavior: none; }
+body { font-family: var(--ui); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+button { font-family: inherit; cursor: pointer; touch-action: manipulation; border: 0; padding: 0; background: none; color: inherit; }
+img.ico { width: 1em; height: 1em; vertical-align: -0.12em; pointer-events: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+.layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.layer > * { pointer-events: auto; }
+
+/* ---------- big round buttons ---------- */
+.round { width: var(--s, 92px); height: var(--s, 92px); border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s, 92px) * 0.5);
+  background: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.25); transition: transform .08s; position: relative; }
+.round:active { transform: translateY(4px) scale(.97); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.round.green { background: linear-gradient(#4fd37a, var(--green)); box-shadow: 0 6px 0 var(--green-d), 0 10px 24px rgba(0,0,0,.25); }
+.round.red { background: radial-gradient(circle at 40% 35%, #ff6b5e, var(--red) 60%, var(--red-d)); box-shadow: 0 7px 0 #6e120c, 0 10px 24px rgba(0,0,0,.35); }
+.round.dark { background: linear-gradient(#3b4450, #232a33); box-shadow: 0 6px 0 #11161b, 0 10px 24px rgba(0,0,0,.3); }
+.round.yellow { background: linear-gradient(#ffe07a, var(--yellow)); box-shadow: 0 6px 0 #c79310, 0 10px 24px rgba(0,0,0,.3); }
+.pulse { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.1); filter: brightness(1.15); } }
+.wiggle { animation: wiggle .5s ease-in-out; }
+@keyframes wiggle { 20% { transform: rotate(-8deg); } 40% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(4deg); } }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; top: calc(8px + var(--st)); left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; z-index: 6; pointer-events: none; }
+#hud .pill { pointer-events: auto; background: rgba(20,24,29,.78); color: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: clamp(18px, 3.2vmin, 28px);
+  display: flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+#hearts img { width: 1.1em; height: 1.1em; transition: transform .3s, opacity .3s; }
+#hearts img.lost { opacity: .25; filter: grayscale(1); }
+#hearts img.pop { animation: heartPop .7s; }
+@keyframes heartPop { 30% { transform: scale(1.8); } 100% { transform: scale(1); } }
+#hud .mid { margin: 0 auto; }
+#clock { font-variant-numeric: tabular-nums; }
+#btnHome { --s: 48px; font-size: 24px; pointer-events: auto; }
+
+/* ---------- word card (the note) ---------- */
+#card { position: fixed; top: calc(62px + var(--st)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; z-index: 6; }
+#card .paper { background: var(--paper); border-radius: 14px; padding: 6px 26px 4px; box-shadow: 0 8px 0 #d8d2bf, 0 14px 30px rgba(0,0,0,.35);
+  background-image: repeating-linear-gradient(transparent 0 46px, rgba(80,140,220,.22) 46px 49px); transform: rotate(-1.5deg); animation: cardIn .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes cardIn { from { transform: scale(.2) translateY(160px) rotate(-8deg); opacity: 0; } }
+#letters { display: flex; align-items: flex-end; gap: clamp(2px, 0.6vmin, 8px); }
+.gr { font-family: var(--read); font-weight: 700; font-size: clamp(64px, 14vmin, 150px); line-height: 1.1; color: #23262b; display: flex; flex-direction: column; align-items: center; border-radius: 12px; padding: 0 4px; }
+.gr .mark { display: block; margin: 2px auto 8px; background: #e3362b; height: clamp(10px, 1.7vmin, 16px); border-radius: 999px; }
+.gr .mark.dot { width: clamp(10px, 1.7vmin, 16px); }
+.gr .mark.dash { width: 80%; }
+.gr.on { background: #fff1a8; color: #c2410c; transform: translateY(-4px); }
+.gr.on .mark { background: #16a34a; }
+.gr:active { transform: scale(.94); }
+#cardBtns { display: flex; flex-direction: column; gap: 12px; }
+#btnSound { --s: clamp(70px, 12vmin, 104px); }
+#btnParrot { --s: clamp(58px, 9vmin, 80px); }
+#patience { position: absolute; left: 22px; right: 22px; bottom: -18px; height: 9px; background: rgba(0,0,0,.35); border-radius: 9px; overflow: hidden; }
+#patience div { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5a4d, #ffcc33 40%, #42d36f); border-radius: 9px; transform-origin: left; }
+
+/* ---------- picture tray ---------- */
+#tray { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); display: flex; gap: clamp(8px, 1.6vmin, 16px); z-index: 6;
+  background: rgba(20,24,29,.55); padding: 10px 14px; border-radius: 26px; backdrop-filter: blur(4px); }
+.pic { width: clamp(78px, 14vmin, 132px); height: clamp(78px, 14vmin, 132px); border-radius: 20px; background: #fff; display: grid; place-items: center; position: relative;
+  box-shadow: 0 6px 0 #c9ced4, 0 8px 18px rgba(0,0,0,.25); transition: transform .12s, opacity .2s; }
+.pic img { width: 74%; height: 74%; pointer-events: none; }
+.pic.sel { transform: translateY(-10px) scale(1.06); box-shadow: 0 6px 0 #f2b705, 0 0 0 5px #ffcc33, 0 12px 26px rgba(0,0,0,.3); }
+.pic.no { opacity: .3; filter: grayscale(1); pointer-events: none; }
+.pic .give { position: absolute; right: -14px; top: -16px; --s: clamp(52px, 8vmin, 70px); }
+#tray.locked .pic { opacity: .45; pointer-events: none; }
+
+/* ---------- action buttons ---------- */
+#btnCam { position: fixed; left: calc(14px); bottom: calc(14px + var(--sb)); --s: clamp(84px, 15vmin, 128px); z-index: 7; }
+#btnAlarm { position: fixed; right: calc(14px); bottom: calc(14px + var(--sb)); --s: clamp(84px, 15vmin, 128px); z-index: 7; }
+#btnSwitch { position: fixed; left: max(18px, 5vmin); bottom: 24%; --s: clamp(110px, 22vmin, 170px); z-index: 8; }
+#btnSwitch .taps { position: absolute; bottom: -34px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+#btnSwitch .taps i { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.25); }
+#btnSwitch .taps i.on { background: #ffe07a; box-shadow: 0 0 10px #ffe07a; }
+#camHint { position: fixed; left: 50%; bottom: calc(16px + var(--sb)); transform: translateX(-50%); z-index: 7; --s: clamp(70px, 12vmin, 100px); }
+
+/* ---------- pointing hand ---------- */
+#hand { position: fixed; z-index: 30; width: clamp(56px, 10vmin, 84px); height: clamp(56px, 10vmin, 84px); pointer-events: none; transition: left .35s, top .35s;
+  animation: handTap 1s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+#hand img { width: 100%; height: 100%; }
+@keyframes handTap { 50% { transform: translate(-6px, -14px) scale(.92); } }
+
+/* ---------- floating coins / bits ---------- */
+.floater { position: fixed; z-index: 25; font-weight: 700; font-size: clamp(26px, 5vmin, 44px); color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.4); pointer-events: none; animation: floatUp 1.3s ease-out forwards; }
+@keyframes floatUp { to { transform: translateY(-90px); opacity: 0; } }
+.flyItem { position: fixed; z-index: 24; width: 90px; height: 90px; pointer-events: none; transition: left .5s cubic-bezier(.3,.8,.4,1), top .5s cubic-bezier(.3,.8,.4,1), transform .5s, opacity .3s .4s; }
+
+/* ---------- screens ---------- */
+.screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vmin; color: #fff; text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, rgba(15,20,26,.35), rgba(5,7,9,.88)); }
+.logo { font-family: 'Creepster', var(--ui); font-size: clamp(54px, 13vmin, 150px); line-height: .95; color: #fff; letter-spacing: 2px;
+  text-shadow: 0 0 18px rgba(255,40,30,.65), 0 5px 0 #7a0f0a, 0 10px 30px rgba(0,0,0,.7); }
+.logo span { color: #ff4033; display: block; }
+.subtitle { font-size: clamp(16px, 2.6vmin, 24px); opacity: .85; }
+.row { display: flex; gap: 3vmin; align-items: center; justify-content: center; flex-wrap: wrap; }
+#btnPlay { --s: clamp(120px, 24vmin, 200px); }
+.screen .round { --s: clamp(72px, 13vmin, 110px); }
+.screen #btnPlay { --s: clamp(120px, 24vmin, 200px); }
+.big { font-size: clamp(40px, 9vmin, 96px); font-weight: 700; text-shadow: 0 4px 0 rgba(0,0,0,.4); }
+.moonGrid { display: grid; grid-template-columns: repeat(4, auto); gap: 3vmin; }
+.moon { width: clamp(90px, 15vmin, 140px); height: clamp(100px, 17vmin, 156px); border-radius: 24px; background: linear-gradient(#2b3550, #1a2033); color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; box-shadow: 0 6px 0 #0d1120, 0 10px 20px rgba(0,0,0,.4); font-size: clamp(30px, 5.5vmin, 50px); font-weight: 700; }
+.moon img { width: 46%; height: auto; }
+.moon .stars { font-size: 0; display: flex; gap: 2px; }
+.moon .stars img { width: clamp(14px, 2.4vmin, 22px); }
+.moon.locked { opacity: .45; pointer-events: none; }
+.moon.nm { background: linear-gradient(#5a1520, #2a0a10); }
+.coinsBig { font-size: clamp(28px, 6vmin, 56px); font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.shopGrid { display: grid; grid-template-columns: repeat(5, auto); gap: 2.2vmin; }
+.up { width: clamp(96px, 16vmin, 150px); border-radius: 22px; background: #fff; color: var(--ink); padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: 0 6px 0 #b9c0c7, 0 10px 20px rgba(0,0,0,.35); font-weight: 700; font-size: clamp(16px, 2.8vmin, 24px); position: relative; }
+.up > img { width: 62%; height: auto; }
+.up.deco { background: #fff7e6; }
+.up.sel { box-shadow: 0 6px 0 #f2b705, 0 0 0 5px #ffcc33, 0 10px 20px rgba(0,0,0,.35); transform: translateY(-4px); }
+.up.owned { background: #dff7e6; }
+.up .lv { display: flex; gap: 4px; height: 10px; }
+.up .lv i { width: 10px; height: 10px; border-radius: 50%; background: #d6dbe0; }
+.up .lv i.on { background: var(--green); }
+.up .tick { position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; }
+#buyBar { min-height: clamp(72px, 13vmin, 110px); display: flex; align-items: center; }
+.buy { background: linear-gradient(#ffe07a, var(--yellow)); color: var(--ink); font-weight: 700; font-size: clamp(26px, 5vmin, 44px); padding: 10px 30px; border-radius: 999px;
+  box-shadow: 0 6px 0 #c79310, 0 10px 20px rgba(0,0,0,.35); display: flex; align-items: center; gap: 10px; }
+.buy.cant { filter: grayscale(.9); opacity: .6; }
+.topLeft { position: absolute; top: calc(14px + var(--st)); left: 14px; }
+.starRow { display: flex; gap: 1.5vmin; }
+.starRow img { width: clamp(54px, 11vmin, 100px); transition: transform .3s; }
+.starRow img.off { filter: grayscale(1) brightness(.5); opacity: .5; }
+.starRow img.pop { animation: heartPop .6s; }
+.setRow { display: flex; gap: 2vmin; align-items: center; background: rgba(255,255,255,.08); padding: 12px 18px; border-radius: 22px; }
+.setRow .round.on { box-shadow: 0 6px 0 #c79310, 0 0 0 5px #ffcc33; }
+#loadBar { width: min(60vw, 420px); height: 14px; background: rgba(255,255,255,.15); border-radius: 9px; overflow: hidden; }
+#loadBar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff4033, #ffcc33); transition: width .2s; }
+#nightIntro { background: rgba(0,0,0,.82); animation: fadeIn .4s; }
+@keyframes fadeIn { from { opacity: 0; } }
+#nightIntro .moonIco { width: clamp(80px, 16vmin, 150px); }
+.credit { position: absolute; bottom: calc(8px + var(--sb)); font-size: 12px; opacity: .55; }
+.credit a { color: inherit; }
+
+/* ---------- jump scare ---------- */
+#scare { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+#scare .red { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,0,0,.0) 30%, rgba(150,0,0,.85)); opacity: 0; }
+#scareImg { position: absolute; left: 50%; top: 55%; height: 70vh; transform: translate(-50%, -50%) scale(.4); opacity: 0; filter: contrast(1.25) saturate(1.2); }
+#scare .jaw { position: absolute; left: -5%; width: 110%; height: 52vh; }
+#scare .jaw.top { top: -52vh; }
+#scare .jaw.bot { bottom: -52vh; }
+#scare .black { position: absolute; inset: 0; background: #000; opacity: 0; }
+#scare.go .red { animation: redFlash .9s steps(6) forwards; }
+@keyframes redFlash { 0% { opacity: 0; } 20% { opacity: 1; } 40% { opacity: .3; } 60% { opacity: 1; } 100% { opacity: .9; } }
+#scare.go #scareImg { animation: lunge .75s cubic-bezier(.5,0,.8,.4) forwards; }
+@keyframes lunge { 0% { transform: translate(-50%, -50%) scale(.35); opacity: 1; } 70% { transform: translate(-50%, -46%) scale(1.8) rotate(-3deg); opacity: 1; } 100% { transform: translate(-50%, -40%) scale(3.4) rotate(4deg); opacity: 1; } }
+#scare.go .jaw.top { animation: jawTop .35s .55s cubic-bezier(.6,0,1,.6) forwards; }
+#scare.go .jaw.bot { animation: jawBot .35s .55s cubic-bezier(.6,0,1,.6) forwards; }
+@keyframes jawTop { to { top: -2vh; } }
+@keyframes jawBot { to { bottom: -2vh; } }
+#scare.go .black { animation: toBlack .3s .85s forwards; }
+@keyframes toBlack { to { opacity: 1; } }
+#scare.small.go #scareImg { animation-duration: 1.3s; animation-timing-function: ease-out; }
+#scare.small.go .jaw.top, #scare.small.go .jaw.bot { animation-duration: .6s; animation-delay: 1s; }
+#scare.small.go .black { animation-delay: 1.5s; }
+#brokenHeart { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); width: clamp(110px, 22vmin, 200px); z-index: 41; animation: heartPop .8s; pointer-events: none; }
+body.shake #c { animation: shake .4s linear infinite; }
+@keyframes shake { 25% { transform: translate(8px, -6px); } 50% { transform: translate(-7px, 5px); } 75% { transform: translate(6px, 7px); } }
+#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 3; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.35)); transition: background .6s; }
+body.dark #vignette { background: radial-gradient(circle at var(--tx, 50%) var(--ty, 50%), transparent 0, rgba(0,0,0,.2) 12vmin, rgba(0,0,0,.55) 40vmin); }
+#debug { position: fixed; left: 8px; bottom: 140px; z-index: 50; background: rgba(0,0,0,.7); color: #9f9; font: 12px monospace; padding: 6px 8px; border-radius: 6px; pointer-events: none; white-space: pre; }
+
+@media (max-aspect-ratio: 1/1) {
+  .moonGrid { grid-template-columns: repeat(3, auto); }
+  .shopGrid { grid-template-columns: repeat(3, auto); }
+  #card { top: calc(60px + var(--st)); }
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div class="pill" id="hearts"></div>
+  <div class="pill mid"><img class="ico" src="assets/icons/1f319.svg" alt=""><span id="nightNum">1</span>&nbsp;<span id="clock">12 AM</span></div>
+  <div class="pill"><img class="ico" src="assets/icons/1fa99.svg" alt=""><span id="coins">0</span></div>
+  <button class="round dark" id="btnHome" aria-label="Home"><img class="ico" src="assets/icons/23f8.svg" alt=""></button>
+</div>
+
+<div id="card" class="hidden">
+  <div class="paper"><div id="letters"></div></div>
+  <div id="cardBtns">
+    <button class="round green" id="btnSound" aria-label="Sound it out"><img class="ico" src="assets/icons/1f50a.svg" alt=""></button>
+    <button class="round yellow hidden" id="btnParrot" aria-label="Parrot says the word"><img class="ico" src="assets/icons/1f99c.svg" alt=""></button>
+  </div>
+  <div id="patience" class="hidden"><div></div></div>
+</div>
+<div id="tray" class="hidden"></div>
+<button class="round dark hidden" id="btnCam" aria-label="Camera"><img class="ico" src="assets/icons/1f4fa.svg" alt=""></button>
+<button class="round red hidden" id="btnAlarm" aria-label="Monster alarm"><img class="ico" src="assets/icons/1f6a8.svg" alt=""></button>
+<button class="round yellow hidden" id="btnSwitch" aria-label="Light switch"><img class="ico" src="assets/icons/1f4a1.svg" alt=""><span class="taps"></span></button>
+<div id="hand" class="hidden"><img src="assets/icons/1f446.svg" alt=""></div>
+
+<!-- screens -->
+<div class="screen" id="sLoading">
+  <div class="logo">Anomaly<span>Store</span></div>
+  <div id="loadBar"><div></div></div>
+</div>
+<div class="screen hidden" id="sTitle">
+  <div class="logo">Anomaly<span>Store</span></div>
+  <button class="round green" id="btnPlay" aria-label="Play"><img class="ico" src="assets/icons/25b6.svg" alt=""></button>
+  <div class="row">
+    <button class="round" id="btnNights" aria-label="Choose a night"><img class="ico" src="assets/icons/1f319.svg" alt=""></button>
+    <button class="round yellow" id="btnShop" aria-label="Shop"><img class="ico" src="assets/icons/1f6d2.svg" alt=""></button>
+    <button class="round dark" id="btnSettings" aria-label="Settings"><img class="ico" src="assets/icons/2699.svg" alt=""></button>
+  </div>
+  <div class="credit">Item pictures: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0)</div>
+</div>
+<div class="screen hidden" id="sNights">
+  <button class="round dark topLeft" data-back aria-label="Back"><img class="ico" src="assets/icons/2b05.svg" alt=""></button>
+  <div class="moonGrid" id="moonGrid"></div>
+</div>
+<div class="screen hidden" id="sShop">
+  <button class="round dark topLeft" data-back aria-label="Back"><img class="ico" src="assets/icons/2b05.svg" alt=""></button>
+  <div class="coinsBig"><img class="ico" src="assets/icons/1fa99.svg" alt=""><span id="shopCoins">0</span></div>
+  <div class="shopGrid" id="shopGrid"></div>
+  <div id="buyBar"></div>
+  <button class="round green hidden" id="btnShopGo" aria-label="Next night"><img class="ico" src="assets/icons/25b6.svg" alt=""></button>
+</div>
+<div class="screen hidden" id="sSettings">
+  <button class="round dark topLeft" data-back aria-label="Back"><img class="ico" src="assets/icons/2b05.svg" alt=""></button>
+  <div class="setRow">
+    <button class="round" id="setBig" aria-label="Big scares"><img class="ico" src="assets/icons/1f631.svg" alt=""></button>
+    <button class="round" id="setSmall" aria-label="Small scares"><img class="ico" src="assets/icons/1f642.svg" alt=""></button>
+  </div>
+  <div class="setRow">
+    <button class="round" id="setSound" aria-label="Sound"><img class="ico" src="assets/icons/1f50a.svg" alt=""></button>
+    <button class="round dark" id="setReset" aria-label="Reset progress"><img class="ico" src="assets/icons/1f5d1.svg" alt=""></button>
+    <button class="round red hidden" id="setResetYes" aria-label="Yes, reset"><img class="ico" src="assets/icons/2714.svg" alt=""></button>
+  </div>
+</div>
+<div class="screen hidden" id="nightIntro">
+  <img class="moonIco" id="introIco" src="assets/icons/1f319.svg" alt="">
+  <div class="big" id="introText">Night 1</div>
+</div>
+<div class="screen hidden" id="sEnd">
+  <img src="assets/icons/1f305.svg" alt="" style="width:clamp(90px,18vmin,170px)">
+  <div class="big" id="endText">6 AM</div>
+  <div class="starRow" id="endStars"></div>
+  <div class="coinsBig"><img class="ico" src="assets/icons/1fa99.svg" alt="">+<span id="endCoins">0</span></div>
+  <div class="row">
+    <button class="round dark" id="endHome" aria-label="Home"><img class="ico" src="assets/icons/1f3e0.svg" alt=""></button>
+    <button class="round yellow" id="endShop" aria-label="Shop"><img class="ico" src="assets/icons/1f6d2.svg" alt=""></button>
+    <button class="round green" id="endNext" aria-label="Next night"><img class="ico" src="assets/icons/25b6.svg" alt=""></button>
+  </div>
+</div>
+<div class="screen hidden" id="sOver">
+  <img src="assets/icons/1f494.svg" alt="" style="width:clamp(100px,20vmin,180px)">
+  <div class="row">
+    <button class="round dark" id="overHome" aria-label="Home"><img class="ico" src="assets/icons/1f3e0.svg" alt=""></button>
+    <button class="round green" id="overRetry" aria-label="Try again"><img class="ico" src="assets/icons/1f504.svg" alt=""></button>
+  </div>
+</div>
+<div class="screen hidden" id="sPause">
+  <div class="row">
+    <button class="round dark" id="pauseHome" aria-label="Quit"><img class="ico" src="assets/icons/1f3e0.svg" alt=""></button>
+    <button class="round green" id="pauseGo" aria-label="Carry on"><img class="ico" src="assets/icons/25b6.svg" alt=""></button>
+  </div>
+</div>
+
+<div id="scare" class="hidden">
+  <div class="red"></div>
+  <img id="scareImg" alt="">
+  <svg class="jaw top" viewBox="0 0 1000 500" preserveAspectRatio="none"><rect width="1000" height="380" fill="#4a0707"/><path id="teethTop" fill="#f3ead2" stroke="#8a6a50" stroke-width="4"/></svg>
+  <svg class="jaw bot" viewBox="0 0 1000 500" preserveAspectRatio="none"><rect y="120" width="1000" height="380" fill="#4a0707"/><path id="teethBot" fill="#f3ead2" stroke="#8a6a50" stroke-width="4"/></svg>
+  <div class="black"></div>
+</div>
+<div id="debug" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
